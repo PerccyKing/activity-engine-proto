@@ -25,6 +25,7 @@ import {
   saveActivities,
   saveTraces,
 } from './utils/storage';
+import { createActivityFromTemplate } from './utils/activityTemplates';
 import { ActivityCenter } from './components/ActivityCenter';
 import { PageDesigner } from './components/PageDesigner';
 import { FlowOrchestrator } from './components/FlowOrchestrator';
@@ -38,7 +39,22 @@ type HomeTab = 'activities' | 'diagnostics';
 type StudioTab = 'design' | 'flow' | 'preview';
 
 export default function App() {
-  const [activities, setActivities] = useState<ActivityRecord[]>(() => loadActivities());
+  const [activities, setActivities] = useState<ActivityRecord[]>(() => {
+    const existing = loadActivities();
+    if (existing.length > 0) return existing;
+    try {
+      if (localStorage.getItem('activity_engine_seeded_v1')) return [];
+      const seeded: ActivityRecord[] = [];
+      const t1 = createActivityFromTemplate('daily-checkin-rewards', seeded);
+      if (t1) seeded.push(t1);
+      const t2 = createActivityFromTemplate('invite-weighted-lottery', seeded);
+      if (t2) seeded.push(t2);
+      localStorage.setItem('activity_engine_seeded_v1', '1');
+      return seeded;
+    } catch {
+      return [];
+    }
+  });
   const [traces, setTraces] = useState<TraceRecord[]>(() => loadTraces());
   const [homeTab, setHomeTab] = useState<HomeTab>('activities');
 
@@ -105,6 +121,30 @@ export default function App() {
     setActiveFlowId(created.draft.flows[0]?.id || '');
     setSelectedNodeId(null);
     notify('success', `已新建活动 ${created.id}，可直接开始页面设计`);
+  };
+
+  const handleCreateFromTemplate = (
+    templateId: string,
+    customName?: string,
+    openTab: StudioTab = 'design'
+  ) => {
+    const created = createActivityFromTemplate(templateId, activities, customName);
+    if (!created) return;
+    setActivities((prev) => [created, ...prev]);
+    setActiveActivityId(created.id);
+    setStudioTab(openTab);
+    const defaultPage =
+      created.draft.canvases.find((c) => c.kind === 'page' && c.isDefault) ||
+      created.draft.canvases[0];
+    setActiveCanvasId(defaultPage?.id || '');
+    setSelectedBlockId(null);
+    setSelectedOverlayId(null);
+    setActiveFlowId(created.draft.flows[0]?.id || '');
+    setSelectedNodeId(null);
+    notify(
+      'success',
+      `已基于模板创建 ${created.id}「${created.name}」，页面、弹窗、资产与流程已全部就绪`
+    );
   };
 
   const handleDuplicateActivity = (id: string) => {
@@ -293,6 +333,7 @@ export default function App() {
             <ActivityCenter
               activities={activities}
               onCreateActivity={handleCreateActivity}
+              onCreateFromTemplate={handleCreateFromTemplate}
               onEditActivity={(id) => openActivity(id, 'design')}
               onDuplicateActivity={handleDuplicateActivity}
               onPreviewActivity={(id) => openActivity(id, 'preview')}

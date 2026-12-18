@@ -5,6 +5,8 @@ import {
   Copy,
   Edit3,
   Eye,
+  LayoutTemplate,
+  Play,
   Plus,
   Search,
   StopCircle,
@@ -13,10 +15,12 @@ import {
 } from 'lucide-react';
 import { ActivityRecord, ActivityStatus } from '../types/engine';
 import { formatDateTime, generateActivityId } from '../utils/storage';
+import { ACTIVITY_TEMPLATES } from '../utils/activityTemplates';
 
 interface ActivityCenterProps {
   activities: ActivityRecord[];
   onCreateActivity: (name: string) => void;
+  onCreateFromTemplate: (templateId: string, customName?: string, openTab?: 'design' | 'preview') => void;
   onEditActivity: (id: string) => void;
   onDuplicateActivity: (id: string) => void;
   onPreviewActivity: (id: string) => void;
@@ -48,6 +52,7 @@ const STATUS_META: Record<
 export const ActivityCenter: React.FC<ActivityCenterProps> = ({
   activities,
   onCreateActivity,
+  onCreateFromTemplate,
   onEditActivity,
   onDuplicateActivity,
   onPreviewActivity,
@@ -57,6 +62,7 @@ export const ActivityCenter: React.FC<ActivityCenterProps> = ({
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | ActivityStatus>('all');
   const [createOpen, setCreateOpen] = useState(false);
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string>('blank');
   const [newName, setNewName] = useState('');
   const [nameError, setNameError] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -81,8 +87,13 @@ export const ActivityCenter: React.FC<ActivityCenterProps> = ({
       setNameError('请输入活动名称');
       return;
     }
-    onCreateActivity(trimmed);
+    if (selectedTemplateId === 'blank') {
+      onCreateActivity(trimmed);
+    } else {
+      onCreateFromTemplate(selectedTemplateId, trimmed, 'design');
+    }
     setNewName('');
+    setSelectedTemplateId('blank');
     setNameError('');
     setCreateOpen(false);
   };
@@ -102,6 +113,7 @@ export const ActivityCenter: React.FC<ActivityCenterProps> = ({
           type="button"
           onClick={() => {
             setNewName('');
+            setSelectedTemplateId('blank');
             setNameError('');
             setCreateOpen(true);
           }}
@@ -111,6 +123,77 @@ export const ActivityCenter: React.FC<ActivityCenterProps> = ({
           新建活动
         </button>
       </div>
+
+      {/* Built-in Ready-to-Use Activity Templates */}
+      <section className="mb-8">
+        <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center gap-2">
+            <LayoutTemplate className="w-4 h-4 text-[#2563EB]" />
+            <h2 className="text-sm font-semibold text-[#0F172A]">精选活动模板（一键套用）</h2>
+            <span className="text-xs text-[#64748B]">
+              内置完整页面、居中弹窗、富文本规则、资产账本与可视化流程
+            </span>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+          {ACTIVITY_TEMPLATES.map((tpl) => (
+            <div
+              key={tpl.id}
+              className="bg-white border border-[#E2E8F0] hover:border-[#94A3B8] rounded-xl p-4 flex flex-col justify-between transition-colors shadow-2xs"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <span
+                    style={{ color: tpl.accentColor }}
+                    className="text-[11px] font-semibold tracking-wide"
+                  >
+                    {tpl.category}
+                  </span>
+                  <span
+                    style={{ backgroundColor: tpl.accentColor }}
+                    className="w-2 h-2 rounded-full shrink-0"
+                  />
+                </div>
+                <h3 className="text-sm font-semibold text-[#0F172A] leading-snug">
+                  {tpl.name}
+                </h3>
+                <p className="text-xs text-[#64748B] mt-1.5 leading-relaxed">
+                  {tpl.description}
+                </p>
+                <div className="mt-3 pt-2.5 border-t border-[#F1F5F9] flex flex-wrap gap-x-2.5 gap-y-1 text-[11px] text-[#475569]">
+                  {tpl.highlights.map((hl) => (
+                    <span key={hl} className="inline-flex items-center gap-1">
+                      <span className="w-1 h-1 rounded-full bg-[#94A3B8]" />
+                      {hl}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div className="mt-4 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onCreateFromTemplate(tpl.id, undefined, 'design')}
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#0F172A] hover:bg-[#1E293B] rounded-lg transition-colors cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  使用模板
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onCreateFromTemplate(tpl.id, undefined, 'preview')}
+                  title="立即创建并进入双端互动沙箱试玩"
+                  className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#2563EB] bg-[#EFF6FF] hover:bg-[#DBEAFE] rounded-lg transition-colors cursor-pointer"
+                >
+                  <Play className="w-3.5 h-3.5" />
+                  试玩
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
 
       {/* Filter & Search Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
@@ -325,11 +408,11 @@ export const ActivityCenter: React.FC<ActivityCenterProps> = ({
           onClick={() => setCreateOpen(false)}
         >
           <div
-            className="w-full max-w-md bg-white border border-[#E2E8F0] rounded-xl shadow-lg p-6"
+            className="w-full max-w-lg bg-white border border-[#E2E8F0] rounded-xl shadow-lg p-6"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-base font-semibold text-[#0F172A]">新建空白活动</h2>
+              <h2 className="text-base font-semibold text-[#0F172A]">新建活动</h2>
               <button
                 type="button"
                 onClick={() => setCreateOpen(false)}
@@ -340,6 +423,52 @@ export const ActivityCenter: React.FC<ActivityCenterProps> = ({
             </div>
 
             <form onSubmit={handleCreateSubmit} className="space-y-4">
+              <div>
+                <label className="block text-xs font-medium text-[#475569] mb-1.5">
+                  选择起始模板
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedTemplateId('blank')}
+                    className={`p-2.5 rounded-lg border text-left transition-colors cursor-pointer ${
+                      selectedTemplateId === 'blank'
+                        ? 'border-[#2563EB] bg-[#EFF6FF]/60'
+                        : 'border-[#E2E8F0] hover:border-[#CBD5E1]'
+                    }`}
+                  >
+                    <div className="text-xs font-semibold text-[#0F172A]">空白活动</div>
+                    <div className="text-[11px] text-[#64748B] mt-0.5">
+                      从空白画布与空白流程自由搭建
+                    </div>
+                  </button>
+                  {ACTIVITY_TEMPLATES.map((tpl) => (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedTemplateId(tpl.id);
+                        if (!newName.trim()) setNewName(tpl.name);
+                      }}
+                      className={`p-2.5 rounded-lg border text-left transition-colors cursor-pointer ${
+                        selectedTemplateId === tpl.id
+                          ? 'border-[#2563EB] bg-[#EFF6FF]/60'
+                          : 'border-[#E2E8F0] hover:border-[#CBD5E1]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-xs font-semibold text-[#0F172A] truncate">
+                          {tpl.name}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-[#64748B] mt-0.5 truncate">
+                        {tpl.category} · {tpl.highlights[0]}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div>
                 <label className="block text-xs font-medium text-[#475569] mb-1.5">
                   活动标识（系统自动分配，不可修改）
@@ -369,10 +498,6 @@ export const ActivityCenter: React.FC<ActivityCenterProps> = ({
                 />
                 {nameError && <p className="text-xs text-[#DC2626] mt-1">{nameError}</p>}
               </div>
-
-              <p className="text-xs text-[#64748B]">
-                创建后将自动初始化空白默认主页面，并直接进入「页面设计」工作区。
-              </p>
 
               <div className="flex items-center justify-end gap-2.5 pt-2">
                 <button
