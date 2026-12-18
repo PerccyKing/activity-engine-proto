@@ -1,0 +1,6 @@
+{
+  "name": "Activity Engine",
+  "description": "逻辑与视图彻底解耦的活动引擎工作台，支持多页面拓扑装修、可视化流程编排、就地资产管理与双端联动实时点亮预览。",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
